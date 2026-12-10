@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rutas del Crudo: Huellas invisibles — Mapa Interactivo</title>
+  <!-- Tailwind CSS para diseño limpio, responsivo y de alto contraste -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tipografía Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Animación suave para el flujo de hidrocarburos en los ductos */
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -32;
+      }
+    }
+    .pipeline-flow {
+      stroke-dasharray: 8 8;
+      animation: flowDash 1.4s linear infinite;
+    }
+
+    /* Pulso suave en marcadores activos */
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.75;
+      }
+      70% {
+        transform: scale(1.45);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.45);
+        opacity: 0;
+      }
+    }
+    .marker-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 2.2s infinite ease-out;
+    }
+
+    /* Transiciones de paneles */
+    .tab-panel {
+      animation: fadeSlide 0.25s ease-out;
+    }
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Estilo de barra de desplazamiento discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-100 text-slate-900">
+
+  <!-- ENCABEZADO SUPERIOR Y NAVEGACIÓN PRINCIPAL -->
+  <header class="bg-emerald-950 text-white shadow-lg border-b border-emerald-800/60 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Identidad del proyecto -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-emerald-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                Estación 4 • Neoterra & Ecuador
+              </span>
+            </div>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">
+              Rutas del Crudo: <span class="text-emerald-300">Huellas invisibles</span>
+            </h1>
+          </div>
+        </div>
+
+        <!-- Botón de modo presentación / pantalla completa en móvil/desktop -->
+        <button
+          id="fullscreenBtn"
+          onclick="toggleFullscreen()"
+          title="Alternar pantalla completa para proyectar en clase"
+          class="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-xs font-semibold text-emerald-100 border border-emerald-600/50 transition"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+          Proyectar
+        </button>
+      </div>
+
+      <!-- Pestañas de navegación de estaciones -->
+      <nav class="flex flex-wrap items-center gap-1.5 sm:gap-2" aria-label="Navegación de estaciones">
+        <button
+          onclick="switchTab('mapa')"
+          data-tab="mapa"
+          class="nav-tab active-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-emerald-500 text-emerald-950 shadow-sm"
+        >
+          <span>🗺️</span>
+          <span>Mapa Vivo (Est. 2 y 4)</span>
+        </button>
+
+        <button
+          onclick="switchTab('compuestos')"
+          data-tab="compuestos"
+          class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-emerald-900/80 text-emerald-100 hover:bg-emerald-800"
+        >
+          <span>🧪</span>
+          <span>Estación 1: Compuestos</span>
+        </button>
+
+        <button
+          onclick="switchTab('riesgos')"
+          data-tab="riesgos"
+          class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-emerald-900/80 text-emerald-100 hover:bg-emerald-800"
+        >
+          <span>⚠️</span>
+          <span>Estación 3: Rutas y Riesgos</span>
+        </button>
+
+        <button
+          onclick="switchTab('prevencion')"
+          data-tab="prevencion"
+          class="nav-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-emerald-900/80 text-emerald-100 hover:bg-emerald-800"
+        >
+          <span>🛡️</span>
+          <span>Prevención Comunitaria</span>
+        </button>
+
+        <button
+          onclick="toggleFullscreen()"
+          title="Alternar pantalla completa para exposición"
+          class="hidden lg:inline-flex items-center gap-1.5 ml-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-600 transition"
+        >
+          <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+          <span>Pantalla completa</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+
+    <!-- =================================================================== -->
+    <!-- VISTA 1: MAPA VIVO INTERACTIVO DE ECUADOR Y NEOTERRA (ESTACIÓN 2/4) -->
+    <!-- =================================================================== -->
+    <section id="view-mapa" class="tab-panel space-y-4">
+      <!-- Banner de contexto introductorio -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-lg">
+            <span>Contexto Neoterra • Infraestructura y Exposición</span>
+          </div>
+          <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+            Explora el recorrido del crudo desde la <strong>Amazonía</strong> hacia la <strong>Costa</strong>. Haz clic en cualquier <strong>planta, refinería, terminal o ducto (SOTE / OCP)</strong> para visualizar los hidrocarburos cíclicos presentes, el riesgo comunitario y las acciones preventivas.
+          </p>
+        </div>
+
+        <!-- Controles de capas del mapa -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <span class="text-xs font-bold text-slate-500 uppercase px-1">Capas:</span>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 cursor-pointer select-none hover:border-emerald-400">
+            <input type="checkbox" id="layerDuctos" checked onchange="updateMapLayers()" class="accent-emerald-600 rounded" />
+            <span>Ductos (SOTE/OCP)</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 cursor-pointer select-none hover:border-amber-400">
+            <input type="checkbox" id="layerRiesgos" checked onchange="updateMapLayers()" class="accent-amber-600 rounded" />
+            <span>Zonas de Riesgo</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 cursor-pointer select-none hover:border-sky-400">
+            <input type="checkbox" id="layerDispersion" checked onchange="updateMapLayers()" class="accent-sky-600 rounded" />
+            <span>Flujo de Dispersión</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Grid principal: Mapa Interactivo + Panel de Detalles -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Contenedor del Mapa SVG de Ecuador -->
+        <div class="lg:col-span-7 bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-md border border-slate-800 relative overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white">Mapa Vivo de Ecuador: Rutas y Puntos Estratégicos</h2>
+              <p class="text-xs text-slate-400">Selecciona un marcador o ruta en el mapa para inspeccionar su ficha técnica</p>
+            </div>
+            <!-- Botones rápidos de acceso directo -->
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="selectLocation('sucumbios')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-700 text-[11px] font-semibold text-slate-200 border border-slate-700 transition">Sucumbíos</button>
+              <button onclick="selectLocation('itt')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-700 text-[11px] font-semibold text-slate-200 border border-slate-700 transition">ITT / Yasuní</button>
+              <button onclick="selectLocation('sote_ocp')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-600 text-[11px] font-semibold text-slate-200 border border-slate-700 transition">SOTE / OCP</button>
+              <button onclick="selectLocation('esmeraldas')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-sky-700 text-[11px] font-semibold text-slate-200 border border-slate-700 transition">Esmeraldas</button>
+              <button onclick="selectLocation('lalibertad')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-sky-700 text-[11px] font-semibold text-slate-200 border border-slate-700 transition">La Libertad</button>
+            </div>
+          </div>
+
+          <!-- SVG Interactivo de Ecuador (Costa, Sierra, Amazonía y Galápagos en recuadro) -->
+          <div class="w-full bg-slate-950/90 rounded-xl border border-slate-800 p-2 relative">
+            <svg viewBox="0 0 640 540" class="w-full h-auto max-h-[540px] select-none" role="img" aria-label="Mapa interactivo de infraestructura petrolera de Ecuador">
+              <defs>
+                <!-- Gradientes regionales -->
+                <linearGradient id="gradCosta" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0f766e" stop-opacity="0.42" />
+                  <stop offset="100%" stop-color="#115e59" stop-opacity="0.28" />
+                </linearGradient>
+                <linearGradient id="gradSierra" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#475569" stop-opacity="0.55" />
+                  <stop offset="100%" stop-color="#334155" stop-opacity="0.45" />
+                </linearGradient>
+                <linearGradient id="gradAmazonia" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#065f46" stop-opacity="0.55" />
+                  <stop offset="100%" stop-color="#047857" stop-opacity="0.38" />
+                </linearGradient>
+                <!-- Filtro de brillo -->
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="3" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+
+              <!-- Fondo cuadrícula geográfica sutil -->
+              <g stroke="#1e293b" stroke-width="1">
+                <line x1="0" y1="108" x2="640" y2="108" />
+                <line x1="0" y1="216" x2="640" y2="216" />
+                <line x1="0" y1="324" x2="640" y2="324" />
+                <line x1="0" y1="432" x2="640" y2="432" />
+                <line x1="128" y1="0" x2="128" y2="540" />
+                <line x1="256" y1="0" x2="256" y2="540" />
+                <line x1="384" y1="0" x2="384" y2="540" />
+                <line x1="512" y1="0" x2="512" y2="540" />
+              </g>
+
+              <!-- Etiquetas de Océano y países vecinos -->
+              <text x="36" y="210" fill="#38bdf8" opacity="0.45" font-size="13" font-weight="700" letter-spacing="2">OCÉANO</text>
+              <text x="36" y="228" fill="#38bdf8" opacity="0.45" font-size="13" font-weight="700" letter-spacing="2">PACÍFICO</text>
+              <text x="370" y="34" fill="#64748b" font-size="11" font-weight="700" letter-spacing="2">COLOMBIA</text>
+              <text x="465" y="450" fill="#64748b" font-size="11" font-weight="700" letter-spacing="2">PERÚ</text>
+
+              <!-- Recuadro Región Insular (Galápagos) -->
+              <g transform="translate(22, 34)">
+                <rect x="0" y="0" width="122" height="86" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" />
+                <text x="10" y="18" fill="#94a3b8" font-size="10" font-weight="700">REGIÓN INSULAR</text>
+                <!-- Islas estilizadas -->
+                <path d="M32,42 C38,34 45,38 44,48 C43,58 34,62 29,55 C26,50 28,45 32,42 Z" fill="#0d9488" opacity="0.7" />
+                <path d="M56,48 C63,45 69,50 66,57 C63,62 54,60 53,54 Z" fill="#0d9488" opacity="0.7" />
+                <path d="M76,40 C82,38 87,43 84,48 C81,52 75,49 76,40 Z" fill="#0d9488" opacity="0.7" />
+                <path d="M88,58 C95,56 99,61 95,66 C91,69 86,64 88,58 Z" fill="#0d9488" opacity="0.7" />
+                <text x="10" y="77" fill="#5eead4" font-size="9">Galápagos (Área protegida)</text>
+              </g>
+
+              <!-- SILUETA CONTINENTAL DE ECUADOR POR REGIONES -->
+              <!-- 1. REGIÓN COSTA -->
+              <path
+                d="M235,58 L272,68 L266,130 L254,195 L245,260 L236,320 L215,365 L195,385 L186,352 L198,325 L172,312 L134,296 L138,274 L162,262 L166,220 L176,170 L195,120 L216,80 Z"
+                fill="url(#gradCosta)"
+                stroke="#14b8a6"
+                stroke-width="2"
+              />
+
+              <!-- 2. REGIÓN SIERRA (CORDILLERA DE LOS ANDES) -->
+              <path
+                d="M272,68 L328,76 L325,135 L318,195 L312,260 L302,325 L285,395 L268,468 L232,482 L212,442 L208,395 L195,385 L215,365 L236,320 L245,260 L254,195 L266,130 Z"
+                fill="url(#gradSierra)"
+                stroke="#94a3b8"
+                stroke-width="2"
+              />
+
+              <!-- 3. REGIÓN AMAZONÍA (ORIENTE) -->
+              <path
+                d="M328,76 L435,88 L525,112 L565,148 L552,198 L516,242 L475,295 L425,342 L362,388 L302,445 L268,468 L285,395 L302,325 L312,260 L318,195 L325,135 Z"
+                fill="url(#gradAmazonia)"
+                stroke="#10b981"
+                stroke-width="2"
+              />
+
+              <!-- Etiquetas de regiones -->
+              <text x="184" y="215" fill="#5eead4" font-size="11" font-weight="800" opacity="0.85">COSTA</text>
+              <text x="255" y="235" fill="#cbd5e1" font-size="11" font-weight="800" opacity="0.85">SIERRA</text>
+              <text x="415" y="210" fill="#6ee7b7" font-size="12" font-weight="800" opacity="0.85">AMAZONÍA</text>
+
+              <!-- CAPA: ZONAS DE RIESGO (RADIOS DE EXPOSICIÓN COMUNITARIA) -->
+              <g id="svgLayerRiesgos">
+                <!-- Radio Sucumbíos / Lago Agrio - Shushufindi -->
+                <circle cx="432" cy="112" r="38" fill="#ef4444" fill-opacity="0.16" stroke="#ef4444" stroke-width="1.2" stroke-dasharray="3 3" />
+                <circle cx="432" cy="112" r="20" fill="#ef4444" fill-opacity="0.25" />
+
+                <!-- Radio ITT / Yasuní -->
+                <circle cx="496" cy="164" r="34" fill="#f59e0b" fill-opacity="0.18" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="3 3" />
+
+                <!-- Radio Corredor Andino Papallacta / Baeza -->
+                <circle cx="328" cy="134" r="28" fill="#f59e0b" fill-opacity="0.2" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="3 3" />
+
+                <!-- Radio Esmeraldas / Balao -->
+                <circle cx="222" cy="76" r="34" fill="#ef4444" fill-opacity="0.18" stroke="#ef4444" stroke-width="1.2" stroke-dasharray="3 3" />
+                <circle cx="222" cy="76" r="18" fill="#ef4444" fill-opacity="0.25" />
+
+                <!-- Radio La Libertad (Santa Elena) -->
+                <circle cx="142" cy="292" r="26" fill="#f59e0b" fill-opacity="0.2" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="3 3" />
+              </g>
+
+              <!-- CAPA: FLUJO DE DISPERSIÓN (AIRE, AGUA RÍO ABAJO, SUELO) -->
+              <g id="svgLayerDispersion">
+                <!-- Dispersión fluvial Río Napo / Aguarico hacia el Este -->
+                <path d="M438,118 Q480,128 538,136" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 4" opacity="0.8" />
+                <polygon points="542,136 533,132 534,141" fill="#38bdf8" opacity="0.85" />
+                <text x="468" y="116" fill="#7dd3fc" font-size="9" font-weight="600">Dispersión fluvial</text>
+
+                <!-- Dispersión atmosférica en Esmeraldas -->
+                <path d="M222,72 Q192,58 172,64" fill="none" stroke="#a7f3d0" stroke-width="1.8" stroke-dasharray="3 3" opacity="0.85" />
+                <polygon points="168,65 177,60 176,68" fill="#a7f3d0" opacity="0.85" />
+                <text x="152" y="52" fill="#a7f3d0" font-size="9" font-weight="600">Vapores (aire)</text>
+              </g>
+
+              <!-- CAPA: DUCTOS PRINCIPALES (SOTE Y OCP + POLIDUCTO) -->
+              <g id="svgLayerDuctos" class="cursor-pointer" onclick="selectLocation('sote_ocp')">
+                <!-- SOTE (Sistema de Oleoducto Transecuatoriano) - Ámbar brillante -->
+                <path
+                  d="M432,112 C395,118 360,126 328,134 C295,120 262,96 222,76"
+                  fill="none"
+                  stroke="#f59e0b"
+                  stroke-width="5"
+                  stroke-linecap="round"
+                  opacity="0.9"
+                />
+                <path
+                  d="M432,112 C395,118 360,126 328,134 C295,120 262,96 222,76"
+                  fill="none"
+                  stroke="#fef3c7"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  class="pipeline-flow"
+                />
+
+                <!-- OCP (Oleoducto de Crudos Pesados) - Rojo/Naranja -->
+                <path
+                  d="M446,124 C404,132 365,138 326,144 C288,128 258,104 222,76"
+                  fill="none"
+                  stroke="#f97316"
+                  stroke-width="3.5"
+                  stroke-linecap="round"
+                  opacity="0.9"
+                />
+
+                <!-- Ramal desde ITT / Yasuní hacia Lago Agrio -->
+                <path
+                  d="M496,164 C472,146 456,132 432,112"
+                  fill="none"
+                  stroke="#f59e0b"
+                  stroke-width="3.5"
+                  stroke-linecap="round"
+                />
+
+                <!-- Poliducto de derivados hacia Costa Sur (La Libertad) -->
+                <path
+                  d="M286,155 C265,205 242,255 215,295 C190,302 165,298 142,292"
+                  fill="none"
+                  stroke="#38bdf8"
+                  stroke-width="2.5"
+                  stroke-dasharray="5 4"
+                  opacity="0.85"
+                />
+
+                <!-- Etiqueta flotante del corredor SOTE/OCP -->
+                <g transform="translate(306, 92)">
+                  <rect x="0" y="0" width="84" height="20" rx="6" fill="#0f172a" stroke="#f59e0b" stroke-width="1.2" />
+                  <text x="42" y="13" text-anchor="middle" fill="#fcd34d" font-size="9.5" font-weight="800">SOTE / OCP</text>
+                </g>
+              </g>
+
+              <!-- MARCADORES INTERACTIVOS DE PUNTOS ESTRATÉGICOS -->
+              <!-- 1. Sucumbíos: Lago Agrio y Refinería Shushufindi -->
+              <g class="cursor-pointer group" onclick="selectLocation('sucumbios')">
+                <circle cx="432" cy="112" r="13" fill="#ef4444" opacity="0.35" class="marker-pulse" />
+                <circle cx="432" cy="112" r="8" fill="#ef4444" stroke="#ffffff" stroke-width="2.2" filter="url(#glow)" />
+                <rect x="382" y="125" width="104" height="28" rx="6" fill="#0f172a" fill-opacity="0.92" stroke="#ef4444" stroke-width="1" />
+                <text x="434" y="137" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="700">Sucumbíos</text>
+                <text x="434" y="148" text-anchor="middle" fill="#fca5a5" font-size="8">Lago Agrio / Shushufindi</text>
+              </g>
+
+              <!-- 2. Orellana: Bloque ITT / Yasuní -->
+              <g class="cursor-pointer" onclick="selectLocation('itt')">
+                <circle cx="496" cy="164" r="12" fill="#f59e0b" opacity="0.35" class="marker-pulse" />
+                <circle cx="496" cy="164" r="7.5" fill="#f59e0b" stroke="#ffffff" stroke-width="2" />
+                <rect x="448" y="176" width="96" height="28" rx="6" fill="#0f172a" fill-opacity="0.92" stroke="#f59e0b" stroke-width="1" />
+                <text x="496" y="188" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="700">Orellana</text>
+                <text x="496" y="199" text-anchor="middle" fill="#fde68a" font-size="8">Bloque ITT / Yasuní</text>
+              </g>
+
+              <!-- 3. Cruce Andino / Estaciones de Bombeo (Papallacta - Baeza) -->
+              <g class="cursor-pointer" onclick="selectLocation('andes')">
+                <circle cx="328" cy="134" r="7" fill="#eab308" stroke="#ffffff" stroke-width="2" />
+                <rect x="276" y="146" width="102" height="26" rx="6" fill="#0f172a" fill-opacity="0.92" stroke="#eab308" stroke-width="1" />
+                <text x="327" y="158" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">Cruce Cordillera</text>
+                <text x="327" y="168" text-anchor="middle" fill="#fef08a" font-size="7.8">Estaciones de bombeo</text>
+              </g>
+
+              <!-- 4. Refinería Estatal de Esmeraldas y Terminal Marítimo de Balao -->
+              <g class="cursor-pointer" onclick="selectLocation('esmeraldas')">
+                <circle cx="222" cy="76" r="13" fill="#ef4444" opacity="0.35" class="marker-pulse" />
+                <circle cx="222" cy="76" r="8" fill="#ef4444" stroke="#ffffff" stroke-width="2.2" filter="url(#glow)" />
+                <rect x="130" y="72" width="84" height="30" rx="6" fill="#0f172a" fill-opacity="0.95" stroke="#ef4444" stroke-width="1.2" />
+                <text x="172" y="85" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="700">Esmeraldas</text>
+                <text x="172" y="96" text-anchor="middle" fill="#fca5a5" font-size="7.8">Refinería y Balao</text>
+              </g>
+
+              <!-- 5. Refinería La Libertad (Santa Elena) -->
+              <g class="cursor-pointer" onclick="selectLocation('lalibertad')">
+                <circle cx="142" cy="292" r="11" fill="#0ea5e9" opacity="0.35" class="marker-pulse" />
+                <circle cx="142" cy="292" r="7.5" fill="#0ea5e9" stroke="#ffffff" stroke-width="2" />
+                <rect x="74" y="305" width="98" height="28" rx="6" fill="#0f172a" fill-opacity="0.95" stroke="#38bdf8" stroke-width="1.2" />
+                <text x="123" y="317" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="700">La Libertad</text>
+                <text x="123" y="328" text-anchor="middle" fill="#7dd3fc" font-size="7.8">Refinería Santa Elena</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Leyenda inferior del mapa -->
+          <div class="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-red-500 border border-white"></span>
+                <span>Riesgo Alto / Nodo Crítico</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-amber-500 border border-white"></span>
+                <span>Extracción / Bombeo</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-sky-500 border border-white"></span>
+                <span>Refinería Costera</span>
+              </span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-5 h-1 bg-amber-400 rounded"></span>
+                <span>SOTE</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-5 h-1 bg-orange-500 rounded"></span>
+                <span>OCP</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Lateral Dinámico de Inspección -->
+        <aside id="locationDetailPanel" class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-md border border-slate-200 space-y-4">
+          <!-- El contenido se actualiza dinámicamente con JS -->
+        </aside>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 2: ESTACIÓN 1 — DETECTIVES DE COMPUESTOS                      -->
+    <!-- =================================================================== -->
+    <section id="view-compuestos" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">
+            Estación 1 • Ficha Informativa Ilustrada
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5">
+            Detectives de Compuestos: Hidrocarburos Cíclicos
+          </h2>
+          <p class="text-sm text-slate-600 mt-1">
+            Compuestos de carbono e hidrógeno dispuestos en anillos cerrados presentes en el crudo y en procesos de refinación.
+          </p>
+        </div>
+
+        <!-- Filtro de visualización -->
+        <div class="flex flex-wrap gap-2">
+          <button onclick="filterCompounds('todos')" class="comp-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-900 text-white shadow-sm">
+            Ver los 3 grupos
+          </button>
+          <button onclick="filterCompounds('cicloalcanos')" class="comp-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+            Cicloalcanos
+          </button>
+          <button onclick="filterCompounds('cicloalquenos')" class="comp-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+            Cicloalquenos
+          </button>
+          <button onclick="filterCompounds('cicloalquinos')" class="comp-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">
+            Cicloalquinos
+          </button>
+        </div>
+      </div>
+
+      <!-- Tarjetas de los 3 hidrocarburos cíclicos -->
+      <div id="compoundsGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- FICHA 1: CICLOALCANOS -->
+        <article data-compound="cicloalcanos" class="compound-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="bg-emerald-900 text-white p-4 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Saturados • Enlaces simples</span>
+              <h3 class="text-lg font-extrabold">1. Cicloalcanos</h3>
+            </div>
+            <span class="px-3 py-1 rounded-xl bg-emerald-800 border border-emerald-600 font-mono text-sm font-bold text-emerald-200">
+              CₙH₂ₙ
+            </span>
+          </div>
+
+          <!-- Diagrama SVG: Ciclohexano -->
+          <div class="bg-slate-50 border-b border-slate-200 p-4 flex flex-col items-center justify-center">
+            <svg viewBox="0 0 200 130" class="w-44 h-28" aria-label="Estructura química del ciclohexano">
+              <!-- Hexágono regular (enlaces simples C-C) -->
+              <polygon points="100,18 142,42 142,88 100,112 58,88 58,42" fill="none" stroke="#065f46" stroke-width="3.5" stroke-linejoin="round" />
+              <!-- Vértices CH2 -->
+              <circle cx="100" cy="18" r="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <text x="100" y="21" text-anchor="middle" font-size="8.5" font-weight="700" fill="#064e3b">CH₂</text>
+
+              <circle cx="142" cy="42" r="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <text x="142" y="45" text-anchor="middle" font-size="8.5" font-weight="700" fill="#064e3b">CH₂</text>
+
+              <circle cx="142" cy="88" r="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <text x="142" y="91" text-anchor="middle" font-size="8.5" font-weight="700" fill="#064e3b">CH₂</text>
+
+              <circle cx="100" cy="112" r="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <text x="100" y="115" text-anchor="middle" font-size="8.5" font-weight="700" fill="#064e3b">CH₂</text>
+
+              <circle cx="58" cy="88" r="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <text x="58" y="91" text-anchor="middle" font-size="8.5" font-weight="700" fill="#064e3b">CH₂</text>
+
+              <circle cx="58" cy="42" r="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <text x="58" y="45" text-anchor="middle" font-size="8.5" font-weight="700" fill="#064e3b">CH₂</text>
+            </svg>
+            <span class="text-xs font-semibold text-slate-600 mt-1">Ejemplo: <strong>Ciclohexano (C₆H₁₂)</strong> — Solo enlaces C–C</span>
+          </div>
+
+          <div class="p-5 space-y-3 text-sm flex-1">
+            <div>
+              <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wide">Propiedades clave</h4>
+              <p class="text-slate-600 mt-0.5">Apolares, insolubles en agua, menor densidad que el agua. Estables a temperatura ambiente, volátiles e inflamables.</p>
+            </div>
+            <div>
+              <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wide">Usos en la industria</h4>
+              <p class="text-slate-600 mt-0.5">Componentes naturales del petróleo crudo, combustibles, disolventes industriales y materia prima para fabricar nailon y plásticos.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+              <h4 class="font-bold text-amber-900 text-xs uppercase tracking-wide">Riesgos salud y ambiente</h4>
+              <p class="text-amber-800 text-xs mt-0.5 leading-relaxed">Inhalación causa mareos, cefalea e irritación respiratoria; dermatitis por contacto. Contamina suelos y forma películas superficiales en ríos.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <h4 class="font-bold text-emerald-900 text-xs uppercase tracking-wide">Prevención y cuidado</h4>
+              <p class="text-emerald-800 text-xs mt-0.5 leading-relaxed">Ventilar áreas, no verter solventes al desagüe y reportar olores fuertes o manchas en agua cerca de ductos.</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- FICHA 2: CICLOALQUENOS -->
+        <article data-compound="cicloalquenos" class="compound-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="bg-teal-900 text-white p-4 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-300">Insaturados • Doble enlace</span>
+              <h3 class="text-lg font-extrabold">2. Cicloalquenos</h3>
+            </div>
+            <span class="px-3 py-1 rounded-xl bg-teal-800 border border-teal-600 font-mono text-sm font-bold text-teal-200">
+              CₙH₂ₙ₋₂
+            </span>
+          </div>
+
+          <!-- Diagrama SVG: Ciclohexeno -->
+          <div class="bg-slate-50 border-b border-slate-200 p-4 flex flex-col items-center justify-center">
+            <svg viewBox="0 0 200 130" class="w-44 h-28" aria-label="Estructura química del ciclohexeno">
+              <!-- Hexágono base -->
+              <polygon points="100,18 142,42 142,88 100,112 58,88 58,42" fill="none" stroke="#115e59" stroke-width="3.5" stroke-linejoin="round" />
+              <!-- Doble enlace destacado en el lado derecho -->
+              <line x1="134" y1="46" x2="134" y2="84" stroke="#0d9488" stroke-width="3" stroke-linecap="round" />
+              <!-- Etiquetas -->
+              <circle cx="142" cy="42" r="11" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8" />
+              <text x="142" y="45" text-anchor="middle" font-size="8.5" font-weight="800" fill="#115e59">CH</text>
+
+              <circle cx="142" cy="88" r="11" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8" />
+              <text x="142" y="91" text-anchor="middle" font-size="8.5" font-weight="800" fill="#115e59">CH</text>
+
+              <circle cx="100" cy="18" r="10" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />
+              <text x="100" y="21" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">CH₂</text>
+
+              <circle cx="100" cy="112" r="10" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />
+              <text x="100" y="115" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">CH₂</text>
+
+              <circle cx="58" cy="88" r="10" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />
+              <text x="58" y="91" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">CH₂</text>
+
+              <circle cx="58" cy="42" r="10" fill="#ffffff" stroke="#64748b" stroke-width="1.2" />
+              <text x="58" y="45" text-anchor="middle" font-size="8" font-weight="600" fill="#334155">CH₂</text>
+            </svg>
+            <span class="text-xs font-semibold text-slate-600 mt-1">Ejemplo: <strong>Ciclohexeno (C₆H₁₀)</strong> — Al menos un C=C</span>
+          </div>
+
+          <div class="p-5 space-y-3 text-sm flex-1">
+            <div>
+              <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wide">Propiedades clave</h4>
+              <p class="text-slate-600 mt-0.5">Mayor reactividad química que los cicloalcanos debido al doble enlace (reacciones de adición). Volátiles, inflamables e insolubles en agua.</p>
+            </div>
+            <div>
+              <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wide">Usos en la industria</h4>
+              <p class="text-slate-600 mt-0.5">Intermedios clave en síntesis petroquímica, resinas, polímeros especiales, fragancias y compuestos farmacéuticos.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+              <h4 class="font-bold text-amber-900 text-xs uppercase tracking-wide">Riesgos salud y ambiente</h4>
+              <p class="text-amber-800 text-xs mt-0.5 leading-relaxed">Irritación ocular y de mucosas; toxicidad para fauna acuática y contribución a contaminantes fotoquímicos en el aire.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <h4 class="font-bold text-emerald-900 text-xs uppercase tracking-wide">Prevención y cuidado</h4>
+              <p class="text-emerald-800 text-xs mt-0.5 leading-relaxed">Uso de guantes resistentes a solventes y gafas en laboratorio; evitar contacto con agua o suelos cercanos a refinerías.</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- FICHA 3: CICLOALQUINOS -->
+        <article data-compound="cicloalquinos" class="compound-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="bg-slate-800 text-white p-4 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Insaturados • Triple enlace</span>
+              <h3 class="text-lg font-extrabold">3. Cicloalquinos</h3>
+            </div>
+            <span class="px-3 py-1 rounded-xl bg-slate-700 border border-slate-500 font-mono text-sm font-bold text-amber-300">
+              CₙH₂ₙ₋₄
+            </span>
+          </div>
+
+          <!-- Diagrama SVG: Ciclooctino (anillo estable para triple enlace) -->
+          <div class="bg-slate-50 border-b border-slate-200 p-4 flex flex-col items-center justify-center">
+            <svg viewBox="0 0 200 130" class="w-44 h-28" aria-label="Estructura química del ciclooctino">
+              <!-- Octágono estilizado -->
+              <polygon points="82,18 118,18 146,44 146,86 118,112 82,112 54,86 54,44" fill="none" stroke="#334155" stroke-width="3" stroke-linejoin="round" />
+              <!-- Triple enlace en el lado derecho -->
+              <line x1="139" y1="46" x2="139" y2="84" stroke="#d97706" stroke-width="2.5" stroke-linecap="round" />
+              <line x1="152" y1="46" x2="152" y2="84" stroke="#d97706" stroke-width="2.5" stroke-linecap="round" />
+              <!-- Carbonos del triple enlace -->
+              <circle cx="146" cy="44" r="9.5" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
+              <text x="146" y="47" text-anchor="middle" font-size="8.5" font-weight="800" fill="#92400e">C</text>
+
+              <circle cx="146" cy="86" r="9.5" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
+              <text x="146" y="89" text-anchor="middle" font-size="8.5" font-weight="800" fill="#92400e">C</text>
+
+              <text x="100" y="68" text-anchor="middle" font-size="9" font-weight="700" fill="#64748b">Anillo ≥ 8 C</text>
+            </svg>
+            <span class="text-xs font-semibold text-slate-600 mt-1">Ejemplo: <strong>Ciclooctino (C₈H₁₂)</strong> — Al menos un C≡C</span>
+          </div>
+
+          <div class="p-5 space-y-3 text-sm flex-1">
+            <div>
+              <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wide">Propiedades clave</h4>
+              <p class="text-slate-600 mt-0.5">Alta reactividad por la geometría lineal del triple enlace y tensión angular en anillos pequeños (estables a partir de 8 carbonos).</p>
+            </div>
+            <div>
+              <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wide">Usos en la industria</h4>
+              <p class="text-slate-600 mt-0.5">Precursores especializados en síntesis orgánica avanzada, química bioortogonal y desarrollo de materiales.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+              <h4 class="font-bold text-amber-900 text-xs uppercase tracking-wide">Riesgos salud y ambiente</h4>
+              <p class="text-amber-800 text-xs mt-0.5 leading-relaxed">Alta reactividad química e inflamabilidad; riesgo de irritación severa y toxicidad si se liberan en ambientes cerrados o acuáticos.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <h4 class="font-bold text-emerald-900 text-xs uppercase tracking-wide">Prevención y cuidado</h4>
+              <p class="text-emerald-800 text-xs mt-0.5 leading-relaxed">Contención estricta en procesos industriales, alejar fuentes de ignición y protocolos de respuesta rápida ante derrames.</p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 3: ESTACIÓN 3 — RUTAS DE EXPOSICIÓN Y NIVELES DE RIESGO       -->
+    <!-- =================================================================== -->
+    <section id="view-riesgos" class="tab-panel hidden space-y-5">
+      <!-- Simulador interactivo de cercanía comunitaria -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg">
+              Estación 3 • Análisis de Dispersión y Vulnerabilidad
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5">
+              Rutas de Exposición y Simulador de Cercanía Comunitaria
+            </h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Desliza la distancia entre una comunidad y un ducto o punto de fuga para evaluar el nivel de riesgo y la medida urgente.
+            </p>
+          </div>
+
+          <!-- Control deslizante de distancia -->
+          <div class="bg-slate-900 text-white p-4 rounded-2xl lg:w-96 shrink-0 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-slate-300">Distancia al punto de fuga/ducto:</span>
+              <span id="distanceValueLabel" class="text-base font-extrabold text-amber-400">350 metros</span>
+            </div>
+            <input
+              type="range"
+              id="distanceSlider"
+              min="50"
+              max="3500"
+              step="50"
+              value="350"
+              oninput="updateRiskSimulator(this.value)"
+              class="w-full accent-amber-400 cursor-pointer"
+            />
+            <div class="flex justify-between text-[10px] text-slate-400 font-semibold">
+              <span>50 m (Inmediato)</span>
+              <span>500 m</span>
+              <span>2,000 m</span>
+              <span>3,500 m</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resultado dinámico del simulador -->
+        <div id="simulatorResultBox" class="mt-4 p-4 rounded-xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <!-- Actualizado vía JS -->
+        </div>
+      </div>
+
+      <!-- Tabla completa de rutas de exposición (Aire, Agua, Suelo) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Tabla de Rutas de Exposición y Niveles de Riesgo</h3>
+            <p class="text-xs text-slate-500">Filtra por medio físico de dispersión para analizar cada vía</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="filterRiskTable('todos')" class="risk-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white">Todos (3 medios)</button>
+            <button onclick="filterRiskTable('aire')" class="risk-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">💨 Aire</button>
+            <button onclick="filterRiskTable('agua')" class="risk-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">💧 Agua</button>
+            <button onclick="filterRiskTable('suelo')" class="risk-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">🌱 Suelo</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+                <th class="py-3.5 px-4 font-bold">Vía / Medio</th>
+                <th class="py-3.5 px-4 font-bold">Mecanismo de dispersión</th>
+                <th class="py-3.5 px-4 font-bold">Comunidades / Zonas expuestas</th>
+                <th class="py-3.5 px-4 font-bold">Nivel de riesgo (cercanía)</th>
+                <th class="py-3.5 px-4 font-bold">Acción preventiva</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <!-- FILA 1: AIRE -->
+              <tr data-medium="aire" class="risk-row hover:bg-slate-50 transition">
+                <td class="py-4 px-4 align-top font-extrabold text-slate-900 whitespace-nowrap">
+                  <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-sky-100 text-sky-900">
+                    💨 Aire
+                  </span>
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  Evaporación de compuestos volátiles (cicloalcanos y cicloalquenos ligeros) y arrastre por el viento; acumulación en zonas poco ventiladas o cerca de válvulas y estaciones.
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  Viviendas, escuelas y espacios abiertos cercanos a ductos o refinerías; áreas ubicadas a <strong>sotavento</strong> según la dirección del viento.
+                </td>
+                <td class="py-4 px-4 align-top space-y-1.5 min-w-[200px]">
+                  <div class="px-2.5 py-1 rounded-lg bg-red-100 text-red-900 text-xs font-bold">🔴 Alto: 0 a ~500 m</div>
+                  <div class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">🟡 Medio: ~500 m a ~2 km</div>
+                  <div class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-bold">🟢 Bajo rel.: &gt;2 km / barlovento</div>
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  Ventilar espacios cerrados, alejarse de nubes o olores fuertes de vapor, usar protección respiratoria adecuada y reportar fugas.
+                </td>
+              </tr>
+
+              <!-- FILA 2: AGUA -->
+              <tr data-medium="agua" class="risk-row hover:bg-slate-50 transition">
+                <td class="py-4 px-4 align-top font-extrabold text-slate-900 whitespace-nowrap">
+                  <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900">
+                    💧 Agua
+                  </span>
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  Derrames, filtraciones o escorrentías hacia ríos, esteros y acuíferos; formación de películas superficiales que bloquean el oxígeno y dispersión río abajo.
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  Comunidades ribereñas, tomas de agua para consumo humano o riego y poblaciones situadas <strong>río abajo</strong>.
+                </td>
+                <td class="py-4 px-4 align-top space-y-1.5 min-w-[200px]">
+                  <div class="px-2.5 py-1 rounded-lg bg-red-100 text-red-900 text-xs font-bold">🔴 Alto: Captaciones / riberas directas</div>
+                  <div class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">🟡 Medio: Tramos río abajo / lluvias</div>
+                  <div class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-bold">🟢 Bajo rel.: Fuentes aguas arriba</div>
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  No consumir ni usar agua sospechosa, evitar verter químicos en desagües y alertar de inmediato ante iridiscencias u olor a crudo en ríos.
+                </td>
+              </tr>
+
+              <!-- FILA 3: SUELO -->
+              <tr data-medium="suelo" class="risk-row hover:bg-slate-50 transition">
+                <td class="py-4 px-4 align-top font-extrabold text-slate-900 whitespace-nowrap">
+                  <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900">
+                    🌱 Suelo
+                  </span>
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  Infiltración según porosidad y humedad del terreno, adhesión a materia orgánica, daño a raíces y microflora, y migración vertical hacia aguas subterráneas.
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  Zonas agrícolas, pastizales, asentamientos junto al derecho de vía de oleoductos y terrenos permeables con pendiente.
+                </td>
+                <td class="py-4 px-4 align-top space-y-1.5 min-w-[200px]">
+                  <div class="px-2.5 py-1 rounded-lg bg-red-100 text-red-900 text-xs font-bold">🔴 Alto: Contacto directo / derrame</div>
+                  <div class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">🟡 Medio: Terrenos con drenaje vinculado</div>
+                  <div class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-bold">🟢 Bajo rel.: Suelos aislados</div>
+                </td>
+                <td class="py-4 px-4 align-top text-slate-700">
+                  Evitar cultivar o pastorear en suelos afectados sin remediación, no tocar tierra impregnada sin EPP y notificar a autoridades ambientales.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 4: GUÍA DE PREVENCIÓN Y CUIDADO COMUNITARIO                   -->
+    <!-- =================================================================== -->
+    <section id="view-prevencion" class="tab-panel hidden space-y-5">
+      <div class="bg-emerald-950 text-white rounded-2xl p-6 shadow-md border border-emerald-800">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-300 bg-emerald-900 px-3 py-1 rounded-full border border-emerald-700">
+          Acción Comunitaria y Protección Ambiental
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold mt-2">
+          ¿Cómo actuar para proteger la salud y el entorno?
+        </h2>
+        <p class="text-sm sm:text-base text-emerald-100/90 mt-1.5 max-w-3xl">
+          Protocolo práctico para comunidades, estudiantes y trabajadores frente a la exposición a hidrocarburos cíclicos (cicloalcanos, cicloalquenos y cicloalquinos).
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <!-- Tarjeta 1: Aire y Vapores -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl font-bold">💨</div>
+          <h3 class="text-lg font-extrabold text-slate-900">1. Protección respiratoria</h3>
+          <ul class="space-y-2 text-sm text-slate-600 list-disc pl-5">
+            <li>Si percibes olor intenso a combustible o solvente, <strong>aléjate en dirección contraria al viento</strong>.</li>
+            <li>Mantén puertas y ventanas ventiladas en espacios donde se almacenen o manipulen sustancias químicas.</li>
+            <li>Nunca enciendas fósforos, chispas ni motores cerca de una fuga (alta inflamabilidad).</li>
+          </ul>
+        </div>
+
+        <!-- Tarjeta 2: Agua Segura -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl font-bold">💧</div>
+          <h3 class="text-lg font-extrabold text-slate-900">2. Cuidado del agua</h3>
+          <ul class="space-y-2 text-sm text-slate-600 list-disc pl-5">
+            <li>Suspende de inmediato el consumo de agua de ríos, pozos o esteros si observas películas brillantes u olor a crudo.</li>
+            <li>Prioriza fuentes alternativas seguras hasta que se confirme la calidad del agua.</li>
+            <li>Jamás viertas aceites, solventes o residuos químicos en alcantarillas o quebradas.</li>
+          </ul>
+        </div>
+
+        <!-- Tarjeta 3: Suelo y Alerta Temprana -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl font-bold">📢</div>
+          <h3 class="text-lg font-extrabold text-slate-900">3. Alerta temprana y suelos</h3>
+          <ul class="space-y-2 text-sm text-slate-600 list-disc pl-5">
+            <li>Respeta las franjas de seguridad de los oleoductos y poliductos; evita excavaciones no autorizadas.</li>
+            <li>No consumas cultivos ni permitas el ingreso de animales en suelos con manchas de hidrocarburos.</li>
+            <li>Reporta de inmediato cualquier fuga a los sistemas de emergencia y autoridades ambientales locales.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Resumen de exposición para clase -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <h3 class="text-base font-extrabold text-slate-900 mb-2">Guion rápido para presentar este mapa en clase (2–3 min)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <span class="font-extrabold text-emerald-800 block mb-1">Paso 1: El problema químico</span>
+            <p class="text-slate-600">Explica qué son los cicloalcanos, cicloalquenos y cicloalquinos y por qué su volatilidad e insolubilidad los hacen peligrosos al liberarse.</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <span class="font-extrabold text-emerald-800 block mb-1">Paso 2: El recorrido en Ecuador</span>
+            <p class="text-slate-600">Muestra en el Mapa Vivo cómo viaja el crudo desde Sucumbíos y Orellana por el SOTE y OCP hasta Esmeraldas y La Libertad.</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <span class="font-extrabold text-emerald-800 block mb-1">Paso 3: Riesgo y prevención</span>
+            <p class="text-slate-600">Usa el simulador de distancia de la Estación 3 para demostrar cómo aumenta el riesgo cerca de los ductos y cómo actuar.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PIE DE PÁGINA -->
+  <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-xs text-slate-500">
+    Proyecto Interdisciplinario de Química y Ambiente • <strong>Rutas del Crudo: Huellas invisibles</strong> (Estaciones 1, 2, 3 y 4)
+  </footer>
+
+  <!-- LÓGICA INTERACTIVA DE LA APLICACIÓN -->
+  <script>
+    // Base de datos de ubicaciones estratégicas en Ecuador / Neoterra
+    const LOCATIONS_DATA = {
+      sucumbios: {
+        badge: "Extracción y Refinación • Amazonía Norte",
+        badgeColor: "bg-red-100 text-red-900 border-red-200",
+        title: "Sucumbíos: Lago Agrio y Refinería Shushufindi",
+        region: "Región Amazónica (Nororiente de Ecuador)",
+        riskLevel: "ALTO (Proximidad directa a campos, estaciones y ductos)",
+        riskColor: "bg-red-600 text-white",
+        description:
+          "Principal núcleo histórico de extracción petrolera, recolección de crudo y refinación amazónica. Aquí convergen líneas de flujo hacia las cabeceras del SOTE y OCP, además de la Refinería Shushufindi.",
+        compounds: [
+          "Cicloalcanos (ciclohexano, metilciclopentano) en fracciones de crudo y gasolinas.",
+          "Cicloalquenos generados durante procesos térmicos y de refinación."
+        ],
+        dispersion:
+          "Evaporación de fracciones volátiles cerca de estaciones de separación; riesgo de escorrentía hacia afluentes de los ríos Aguarico y Napo, e infiltración en suelos húmedos.",
+        prevention:
+          "Monitoreo permanente de válvulas y líneas de flujo, protección de fuentes hídricas comunitarias y reporte inmediato ante olores fuertes o manchas en esteros."
+      },
+      itt: {
+        badge: "Extracción en Zona Sensible • Amazonía",
+        badgeColor: "bg-amber-100 text-amber-900 border-amber-200",
+        title: "Orellana: Bloque ITT / Área del Yasuní",
+        region: "Región Amazónica (Provincia de Orellana)",
+        riskLevel: "ALTO / SENSIBILIDAD ECOLÓGICA CRÍTICA",
+        riskColor: "bg-amber-600 text-white",
+        description:
+          "Zona de extracción de crudos pesados en un ecosistema de megadiversidad y territorios cercanos a comunidades amazónicas. Requiere ductos de interconexión hacia la red troncal.",
+        compounds: [
+          "Cicloalcanos policíclicos y naftenos presentes en crudos pesados.",
+          "Fracciones volátiles ligeras liberadas en estaciones de bombeo."
+        ],
+        dispersion:
+          "Alta vulnerabilidad hídrica por la densa red fluvial amazónica; los derrames forman películas superficiales que reducen el oxígeno disuelto y afectan la fauna acuática.",
+        prevention:
+          "Contención secundaria estricta en plataformas, control de corrosión en ductos y prohibición de consumo de agua superficial ante alertas de incidente."
+      },
+      sote_ocp: {
+        badge: "Corredor de Transporte • Cruce Interregional",
+        badgeColor: "bg-amber-100 text-amber-900 border-amber-200",
+        title: "Ductos SOTE y OCP (Amazonía → Sierra → Costa)",
+        region: "Recorrido de más de 490 km cruzando la Cordillera de los Andes",
+        riskLevel: "ALTO EN FRANJA DE 0–500 m • MEDIO HASTA 2 km",
+        riskColor: "bg-amber-600 text-white",
+        description:
+          "El Sistema de Oleoducto Transecuatoriano (SOTE) y el Oleoducto de Crudos Pesados (OCP) transportan el crudo desde Lago Agrio hasta Esmeraldas atravesando pendientes andinas y cuencas hidrográficas.",
+        compounds: [
+          "Mezcla compleja de cicloalcanos, cicloalquenos y trazas de hidrocarburos insaturados transportados a alta presión."
+        ],
+        dispersion:
+          "Deslizamientos de tierra o erosión pueden provocar roturas; el crudo desciende rápidamente por gravedad hacia quebradas, ríos andinos y suelos agrícolas.",
+        prevention:
+          "Respetar el derecho de vía de los ductos, vigilancia geotécnica en zonas de lluvia intensa y activación inmediata de barreras de contención fluvial."
+      },
+      andes: {
+        badge: "Estaciones de Bombeo • Cordillera Oriental",
+        badgeColor: "bg-yellow-100 text-yellow-900 border-yellow-200",
+        title: "Cruce Cordillerano (Papallacta – Baeza)",
+        region: "Región Sierra / Estribaciones Orientales",
+        riskLevel: "ALTO EN CUENCAS DE CAPTACIÓN DE AGUA",
+        riskColor: "bg-amber-600 text-white",
+        description:
+          "Tramo crítico donde los oleoductos superan altitudes superiores a los 4.000 m s. n. m. mediante estaciones de bombeo y reducción de presión en zonas cercanas a páramos y fuentes de agua.",
+        compounds: [
+          "Cicloalcanos volátiles (C₅–C₈) y fracciones ligeras del crudo."
+        ],
+        dispersion:
+          "Riesgo de contaminación rápida en ríos de montaña de alta pendiente que abastecen a poblaciones aguas abajo.",
+        prevention:
+          "Válvulas de cierre automático, monitoreo continuo de presión y protocolos de protección inmediata de tomas de agua potable."
+      },
+      esmeraldas: {
+        badge: "Refinación y Exportación • Costa Norte",
+        badgeColor: "bg-red-100 text-red-900 border-red-200",
+        title: "Refinería Estatal de Esmeraldas y Terminal de Balao",
+        region: "Región Costa (Provincia de Esmeraldas)",
+        riskLevel: "ALTO (Zona urbano-industrial y estuarina)",
+        riskColor: "bg-red-600 text-white",
+        description:
+          "Mayor complejo refinador del país y terminal marítimo de exportación de crudo. La cercanía a barrios urbanos y a los ríos Teaone y Esmeraldas exige control rigoroso.",
+        compounds: [
+          "Cicloalcanos (ciclohexano) y cicloalquenos (ciclohexeno) producidos durante el craqueo y destilación de combustibles."
+        ],
+        dispersion:
+          "Emisiones atmosféricas dispersadas por brisas costeras hacia zonas pobladas a sotavento; riesgo de efluentes hacia estuarios y zona marino-costera.",
+        prevention:
+          "Control de emisiones gaseosas, plantas de tratamiento de aguas industriales y alertas tempranas comunitarias ante nubes de vapor u olores químicos."
+      },
+      lalibertad: {
+        badge: "Refinación Costera • Península de Santa Elena",
+        badgeColor: "bg-sky-100 text-sky-900 border-sky-200",
+        title: "Refinería La Libertad y Terminales de Derivados",
+        region: "Región Costa (Provincia de Santa Elena)",
+        riskLevel: "MEDIO – ALTO EN ENTORNO INMEDIATO",
+        riskColor: "bg-sky-700 text-white",
+        description:
+          "Complejo histórico de refinación y almacenamiento de derivados conectado mediante poliductos para el abastecimiento energético de la Costa sur.",
+        compounds: [
+          "Cicloalcanos ligeros y cicloalquenos empleados en la formulación de gasolinas y disolventes."
+        ],
+        dispersion:
+          "Evaporación en tanques de almacenamiento por altas temperaturas costeras e infiltración en suelos arenosos permeables.",
+        prevention:
+          "Sellos flotantes en tanques para reducir evaporación, impermeabilización de cubetos y control de vapores durante carga y descarga."
+      }
+    };
+
+    // Inicializar vista con Sucumbíos seleccionada
+    function selectLocation(key) {
+      const data = LOCATIONS_DATA[key];
+      if (!data) return;
+
+      const panel = document.getElementById("locationDetailPanel");
+      panel.innerHTML = `
+        <div class="space-y-4 tab-panel">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-lg border ${data.badgeColor}">
+              ${data.badge}
+            </span>
+            <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg ${data.riskColor}">
+              Riesgo: ${data.riskLevel.split("(")[0].trim()}
+            </span>
+          </div>
+
+          <div>
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">${data.title}</h3>
+            <p class="text-xs font-semibold text-slate-500 mt-0.5">${data.region}</p>
+          </div>
+
+          <p class="text-sm text-slate-700 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            ${data.description}
+          </p>
+
+          <div class="space-y-2.5">
+            <div class="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200">
+              <h4 class="text-xs font-extrabold uppercase tracking-wide text-emerald-900 flex items-center gap-1.5">
+                <span>🧪</span> Hidrocarburos cíclicos involucrados
+              </h4>
+              <ul class="mt-1.5 space-y-1 text-xs text-emerald-950 list-disc pl-4">
+                ${data.compounds.map((c) => `<li>${c}</li>`).join("")}
+              </ul>
+            </div>
+
+            <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-200">
+              <h4 class="text-xs font-extrabold uppercase tracking-wide text-amber-900 flex items-center gap-1.5">
+                <span>🌊</span> Ruta de dispersión (Aire, Agua, Suelo)
+              </h4>
+              <p class="mt-1 text-xs text-amber-950 leading-relaxed">${data.dispersion}</p>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-900 text-white">
+              <h4 class="text-xs font-extrabold uppercase tracking-wide text-emerald-300 flex items-center gap-1.5">
+                <span>🛡️</span> Estrategia de prevención y cuidado
+              </h4>
+              <p class="mt-1 text-xs text-slate-200 leading-relaxed">${data.prevention}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Control de visibilidad de capas SVG del mapa
+    function updateMapLayers() {
+      const showDuctos = document.getElementById("layerDuctos").checked;
+      const showRiesgos = document.getElementById("layerRiesgos").checked;
+      const showDispersion = document.getElementById("layerDispersion").checked;
+
+      document.getElementById("svgLayerDuctos").style.display = showDuctos ? "block" : "none";
+      document.getElementById("svgLayerRiesgos").style.display = showRiesgos ? "block" : "none";
+      document.getElementById("svgLayerDispersion").style.display = showDispersion ? "block" : "none";
+    }
+
+    // Cambio de pestañas principales
+    function switchTab(tabId) {
+      // Ocultar todas las vistas
+      document.querySelectorAll(".tab-panel").forEach((el) => {
+        if (el.id && el.id.startsWith("view-")) {
+          el.classList.add("hidden");
+        }
+      });
+
+      // Mostrar la vista seleccionada
+      const activeView = document.getElementById(`view-${tabId}`);
+      if (activeView) {
+        activeView.classList.remove("hidden");
+      }
+
+      // Actualizar estilos de botones de navegación
+      document.querySelectorAll(".nav-tab").forEach((btn) => {
+        if (btn.dataset.tab === tabId) {
+          btn.classList.remove("bg-emerald-900/80", "text-emerald-100", "hover:bg-emerald-800");
+          btn.classList.add("bg-emerald-500", "text-emerald-950", "shadow-sm");
+        } else {
+          btn.classList.remove("bg-emerald-500", "text-emerald-950", "shadow-sm");
+          btn.classList.add("bg-emerald-900/80", "text-emerald-100", "hover:bg-emerald-800");
+        }
+      });
+    }
+
+    // Filtro de compuestos en Estación 1
+    function filterCompounds(type) {
+      const cards = document.querySelectorAll(".compound-card");
+      const grid = document.getElementById("compoundsGrid");
+
+      cards.forEach((card) => {
+        if (type === "todos" || card.dataset.compound === type) {
+          card.classList.remove("hidden");
+        } else {
+          card.classList.add("hidden");
+        }
+      });
+
+      if (type === "todos") {
+        grid.classList.remove("lg:grid-cols-1", "max-w-2xl", "mx-auto");
+        grid.classList.add("lg:grid-cols-3");
+      } else {
+        grid.classList.remove("lg:grid-cols-3");
+        grid.classList.add("lg:grid-cols-1", "max-w-2xl", "mx-auto");
+      }
+
+      document.querySelectorAll(".comp-filter-btn").forEach((btn) => {
+        const isMatch =
+          (type === "todos" && btn.textContent.includes("3")) ||
+          btn.textContent.toLowerCase().includes(type);
+        if (isMatch) {
+          btn.className = "comp-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-900 text-white shadow-sm";
+        } else {
+          btn.className = "comp-filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200";
+        }
+      });
+    }
+
+    // Filtro de filas en tabla de riesgos (Estación 3)
+    function filterRiskTable(medium) {
+      document.querySelectorAll(".risk-row").forEach((row) => {
+        if (medium === "todos" || row.dataset.medium === medium) {
+          row.classList.remove("hidden");
+        } else {
+          row.classList.add("hidden");
+        }
+      });
+
+      document.querySelectorAll(".risk-filter-btn").forEach((btn) => {
+        const text = btn.textContent.toLowerCase();
+        const active = (medium === "todos" && text.includes("todos")) || text.includes(medium);
+        btn.className = active
+          ? "risk-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white"
+          : "risk-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200";
+      });
+    }
+
+    // Simulador de distancia comunitaria (Estación 3)
+    function updateRiskSimulator(meters) {
+      const dist = Number(meters);
+      document.getElementById("distanceValueLabel").textContent = `${dist.toLocaleString("es-EC")} metros`;
+
+      const box = document.getElementById("simulatorResultBox");
+
+      if (dist <= 500) {
+        box.className = "mt-4 p-4 rounded-xl bg-red-50 border border-red-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+        box.innerHTML = `
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-red-600 text-white text-xs font-extrabold uppercase">🔴 Nivel de Riesgo: ALTO (0 – 500 m)</span>
+            <p class="text-sm font-bold text-red-950 mt-1">Exposición directa probable a vapores volátiles, contacto con suelo afectado o fuentes de agua cercanas.</p>
+            <p class="text-xs text-red-800 mt-0.5"><strong>Acción urgente:</strong> Evacuar o alejarse en contra del viento, suspender uso de agua local y notificar de inmediato a emergencias.</p>
+          </div>
+        `;
+      } else if (dist <= 2000) {
+        box.className = "mt-4 p-4 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+        box.innerHTML = `
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-amber-500 text-slate-950 text-xs font-extrabold uppercase">🟡 Nivel de Riesgo: MEDIO (500 m – 2 km)</span>
+            <p class="text-sm font-bold text-amber-950 mt-1">Vulnerabilidad por arrastre de viento (sotavento), escorrentía superficial por lluvias o captación río abajo.</p>
+            <p class="text-xs text-amber-900 mt-0.5"><strong>Acción preventiva:</strong> Monitorear olor y color del agua en ríos/esteros, cerrar ventanas si el viento sopla desde la fuga y mantenerse informado.</p>
+          </div>
+        `;
+      } else {
+        box.className = "mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+        box.innerHTML = `
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-extrabold uppercase">🟢 Nivel de Riesgo: BAJO RELATIVO (&gt; 2 km)</span>
+            <p class="text-sm font-bold text-emerald-950 mt-1">Menor probabilidad de exposición directa inmediata, salvo conexión hídrica directa río abajo.</p>
+            <p class="text-xs text-emerald-800 mt-0.5"><strong>Acción preventiva:</strong> Mantener vigilancia comunitaria y verificar que las fuentes de agua potable no compartan cuenca afectada.</p>
+          </div>
+        `;
+      }
+    }
+
+    // Modo pantalla completa para proyectar en clase
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    // Inicialización al cargar la página
+    window.addEventListener("DOMContentLoaded", () => {
+      selectLocation("sucumbios");
+      updateRiskSimulator(350);
+    });
+  </script>
+</body>
+</html>
